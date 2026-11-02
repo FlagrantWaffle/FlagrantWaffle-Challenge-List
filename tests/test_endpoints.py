@@ -1,8 +1,7 @@
 import os
-import main
 from fastapi.testclient import TestClient
-
-os.environ.setdefault("SESSION_SECRET", "test-secret")
+os.environ["SESSION_SECRET"] = "test-secret"
+import main
 
 client = TestClient(
     main.app,
