@@ -102,7 +102,7 @@ def login_as(test_client, monkeypatch):
         assert response.status_code == 303
         assert response.headers["location"] == "/levels"
 
-        return client
+        return test_client
 
     return login
 
