@@ -96,16 +96,8 @@ def login_as(client, monkeypatch):
                 AsyncMock(return_value={"access_token": "test-token"})
             )
 
-            patch.setattr(
-                main.oauth.discord,
-                "get",
-                AsyncMock(return_value=discord_response)
-            )
-
-            response = client.get(
-                "/auth/discord/callback",
-                follow_redirects=False
-            )
+            patch.setattr(main.oauth.discord, "get", AsyncMock(return_value=discord_response))
+            response = client.get("/auth/discord/callback", follow_redirects=False)
 
         assert response.status_code == 303
         assert response.headers["location"] == "/levels"

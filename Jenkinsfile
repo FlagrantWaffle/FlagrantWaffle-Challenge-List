@@ -8,7 +8,14 @@ pipeline {
         CI_DB_CONTAINER = "fwcl-ci-db-${BUILD_NUMBER}"
         CI_DB_HOST = "fwcl-ci-db-${BUILD_NUMBER}"
         CI_DB_PORT = '5432'
+
+        DB_NAME = "${CI_DB_NAME}"
+        DB_USER = "${CI_DB_USER}"
+        DB_PASSWORD = "${CI_DB_PASSWORD}"
+        DB_HOST = "${CI_DB_HOST}"
+        DB_PORT = "${CI_DB_PORT}"
     }
+
 
     stages {
 
@@ -97,6 +104,19 @@ port = int(os.environ["CI_DB_PORT"])
 with socket.create_connection((host, port), timeout=5):
     print(f"Successfully connected to {host}:{port}")
 '
+                '''
+            }
+        }
+
+        stage("initialise test database") {
+            steps {
+                sh '''
+                    docker exec -i "$CI_DB_CONTAINER" \
+                        psql \
+                        -v ON_ERROR_STOP=1 \
+                        -U "$CI_DB_USER" \
+                        -d "$CI_DB_NAME" \
+                        < database/schema.sql
                 '''
             }
         }
