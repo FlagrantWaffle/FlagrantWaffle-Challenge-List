@@ -788,8 +788,6 @@ def level_page(request: Request, level_id: int):
     )
 
 
-
-
 @app.get("/admin")
 def admin_page(
     request: Request,

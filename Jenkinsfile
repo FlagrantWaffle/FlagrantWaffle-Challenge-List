@@ -1,7 +1,6 @@
 pipeline {
     agent any
 
-
     environment {
         CI_DB_NAME = 'fwcl_ci'
         CI_DB_USER = 'fwcl_ci'
@@ -10,9 +9,35 @@ pipeline {
         CI_DB_HOST = "fwcl-ci-db-${BUILD_NUMBER}"
         CI_DB_PORT = '5432'
     }
-    
 
     stages {
+
+        stage("confirm") {
+            steps {
+                sh 'echo "checked out successfully"'
+                sh 'ls -la'
+            }
+        }
+
+        stage("python compile check") {
+            steps {
+                sh 'python3 -m compileall -q .'
+            }
+        }
+
+        stage("install dependancies") {
+            steps {
+                sh 'python3 -m venv .venv'
+                sh '.venv/bin/pip install --upgrade pip'
+                sh '.venv/bin/pip install -r requirements.txt'
+            }
+        }
+
+        stage("unit tests") {
+            steps {
+                sh '.venv/bin/python -m pytest -v tests/test_validation.py'
+            }
+        }
 
         stage("start test database") {
             steps {
@@ -62,7 +87,7 @@ pipeline {
         stage("test database connection") {
             steps {
                 sh '''
-python3 -c '
+.venv/bin/python -c '
 import os
 import socket
 
@@ -76,50 +101,19 @@ with socket.create_connection((host, port), timeout=5):
             }
         }
 
-        stage("confirm") {
+        stage("endpoint tests") {
             steps {
-                sh 'echo "checked out successfully"'
-                sh 'ls -la'
+                sh '.venv/bin/python -m pytest -v tests/test_health.py'
+                sh '.venv/bin/python -m pytest -v tests/test_admin.py'
             }
         }
-
-        stage("python compile check") {
-            steps {
-                sh 'python3 -m compileall -q .'
-            }
-        }
-
-        stage("dependancies check") {
-            steps {
-                sh 'python3 -m venv .venv'
-                sh '.venv/bin/pip install --upgrade pip'
-                sh '.venv/bin/pip install -r requirements.txt'
-            }
-        }
-
-        stage("unit tests") {
-            steps {
-                sh ".venv/bin/python -m pytest -v tests/test_validation.py"
-            }
-        }
-
 
         stage("docker build") {
             steps {
                 sh 'docker build -t fwcl-ci:$BUILD_NUMBER .'
             }
         }
-        
-
-        stage("endpoint tests") {
-            steps {
-                sh '.venv/bin/python -m pytest -v tests/test_endpoints.py'
-            }
-        }
-
-
     }
-
 
     post {
         always {
