@@ -116,7 +116,7 @@ with socket.create_connection((host, port), timeout=5):
                         -v ON_ERROR_STOP=1 \
                         -U "$CI_DB_USER" \
                         -d "$CI_DB_NAME" \
-                        < database/schema.sql
+                        < database/fwcl_schema.sql
                 '''
             }
         }
