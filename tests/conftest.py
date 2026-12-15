@@ -82,7 +82,7 @@ def user_factory(verify_test_database):
 
 
 @pytest.fixture
-def login_as(client, monkeypatch):
+def login_as(test_client, monkeypatch):
 
     def login(discord_user):
 
@@ -97,7 +97,7 @@ def login_as(client, monkeypatch):
             )
 
             patch.setattr(main.oauth.discord, "get", AsyncMock(return_value=discord_response))
-            response = client.get("/auth/discord/callback", follow_redirects=False)
+            response = test_client.get("/auth/discord/callback", follow_redirects=False)
 
         assert response.status_code == 303
         assert response.headers["location"] == "/levels"
@@ -138,7 +138,7 @@ def test_admin(user_factory):
 
 
 @pytest.fixture
-def client():
+def test_client():
     with TestClient(main.app, base_url="https://localhost") as client:
         yield client
 

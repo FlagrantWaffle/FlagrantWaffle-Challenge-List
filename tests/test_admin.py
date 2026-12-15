@@ -1,5 +1,5 @@
-def test_admin_401(client):
-    response = client.get("/admin")
+def test_admin_401(test_client):
+    response = test_client.get("/admin")
 
     assert response.status_code == 401
     assert response.json() == {"detail": "You must be logged in"}
