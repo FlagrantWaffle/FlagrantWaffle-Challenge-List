@@ -1,5 +1,14 @@
 from urllib.parse import urlparse, parse_qs
+from psycopg.rows import dict_row
 import os
+
+if os.environ.get("DB_NAME") != "fwcl_ci":
+    raise RuntimeError("Tests must use the FWCL test database")
+
+os.environ["SESSION_SECRET"] = "test-secret"
+
+import main
+
 
 def test_login_page_200(test_client):
     response = test_client.get("/login")
@@ -29,3 +38,42 @@ def test_callback_existing_user_200(authenticated_client, test_user):
     assert response.status_code == 200
     assert response.context["current_user"]["discord_id"] == test_user["id"]
 
+
+def test_user_addition_200(login_as, unregistered_user):
+    with main.get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    username
+                FROM users
+                WHERE discord_id = %s;
+            """, (unregistered_user["id"],))
+
+            existing_user = cur.fetchone()
+
+    assert existing_user is None
+
+    client = login_as(unregistered_user)
+
+    with main.get_connection() as conn:
+        with conn.cursor(row_factory=dict_row) as cur:
+            cur.execute(
+                """
+                SELECT
+                    id,
+                    username
+                FROM users
+                WHERE discord_id = %s
+                AND username = %s;
+            """, (unregistered_user["id"], unregistered_user["username"],))
+
+            new_user = cur.fetchone()
+
+    assert new_user is not None
+
+    response = client.get("/levels")
+
+    assert response.status_code == 200
+    assert response.context["current_user"]["id"] == new_user["id"]

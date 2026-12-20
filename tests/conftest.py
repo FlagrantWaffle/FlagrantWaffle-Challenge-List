@@ -120,6 +120,25 @@ def verify_test_database():
 
 
 @pytest.fixture
+def unregistered_user(verify_test_database):
+    user = {
+        "id": "100000000000000003",
+        "username": "unregistered_user",
+        "global_name": "unregistered_user",
+        "avatar": None
+    }
+
+    yield user
+
+    with main.get_connection() as conn:
+        conn.execute(
+            "DELETE FROM users WHERE discord_id = %s",
+            (user["id"],)
+        )
+        conn.commit()
+
+
+@pytest.fixture
 def test_user(user_factory):
     return user_factory(
         "test_user",
