@@ -14,6 +14,8 @@ pipeline {
         DB_PASSWORD = "${CI_DB_PASSWORD}"
         DB_HOST = "${CI_DB_HOST}"
         DB_PORT = "${CI_DB_PORT}"
+
+        DISCORD_REDIRECT_URI = 'https://localhost/auth/discord/callback'
     }
 
 

@@ -28,11 +28,6 @@ def test_discord_login_redirect_302(test_client):
     assert location.path == "/oauth2/authorize"
 
     params = parse_qs(location.query)
-
-    print(params.keys())
-    print(os.getenv("DISCORD_REDIRECT_URI"))
-
-
     assert params["redirect_uri"] == [os.environ["DISCORD_REDIRECT_URI"]]
         
 
