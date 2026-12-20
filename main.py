@@ -28,6 +28,7 @@ import hashlib
 import secrets
 import hmac
 from pydantic import BaseModel
+from authlib.integrations.starlette_client import OAuthError
 
 load_dotenv()
 
@@ -1658,7 +1659,14 @@ async def login_discord(request: Request):
 
 @app.get("/auth/discord/callback")
 async def discord_callback(request: Request):
-    token = await oauth.discord.authorize_access_token(request)
+    try:
+        token = await oauth.discord.authorize_access_token(request)
+
+    except OAuthError:
+        raise HTTPException(
+            status_code=400,
+            detail="Discord authentication failed"
+        )
 
     response = await oauth.discord.get(
         "users/@me",

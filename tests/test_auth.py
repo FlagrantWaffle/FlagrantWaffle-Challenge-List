@@ -1,6 +1,8 @@
 from urllib.parse import urlparse, parse_qs
 from psycopg.rows import dict_row
 import os
+from unittest.mock import AsyncMock, Mock
+from authlib.integrations.starlette_client import OAuthError
 
 if os.environ.get("DB_NAME") != "fwcl_ci":
     raise RuntimeError("Tests must use the FWCL test database")
@@ -164,3 +166,33 @@ def test_optional_field_handling(login_as, unregistered_user):
     assert client_response.status_code == 200
     assert user["discord_display_name"] is None
     assert user["discord_avatar_hash"] is None
+
+
+def test_token_exchange_failure_400(test_client, monkeypatch):
+    token_mock = AsyncMock(side_effect=OAuthError(error="invalid_grant"))
+
+    user_mock = AsyncMock()
+
+    monkeypatch.setattr(
+        main.oauth.discord,
+        "authorize_access_token",
+        token_mock
+    )
+
+    monkeypatch.setattr(
+        main.oauth.discord,
+        "get",
+        user_mock
+    )
+
+    response = test_client.get("/auth/discord/callback", follow_redirects=False)
+
+    assert response.status_code == 400
+
+    token_mock.assert_awaited_once()
+    user_mock.assert_not_called()
+
+    assert test_client.get("/admin").status_code == 401
+
+
+
