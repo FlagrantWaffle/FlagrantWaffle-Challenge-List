@@ -16,7 +16,7 @@ def test_login_page_200(test_client):
     assert response.status_code == 200
 
 
-def test_discord_login_direct_302(test_client):
+def test_discord_login_redirect_302(test_client):
     response = test_client.get("/login/discord", follow_redirects=False)
 
     assert response.status_code == 302
@@ -28,6 +28,10 @@ def test_discord_login_direct_302(test_client):
     assert location.path == "/oauth2/authorize"
 
     params = parse_qs(location.query)
+
+    print(params.keys())
+    print(os.getenv("DISCORD_REDIRECT_URI"))
+
 
     assert params["redirect_uri"] == [os.environ["DISCORD_REDIRECT_URI"]]
         

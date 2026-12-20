@@ -123,11 +123,10 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("endpoint tests") {
             steps {
-                sh '.venv/bin/python -m pytest -v tests/test_health.py'
-                sh '.venv/bin/python -m pytest -v tests/test_admin.py'
-                sh '.venv/bin/python -m pytest -v tests/test_auth.py'
+                sh '.venv/bin/python -m pytest -v -s tests/'
             }
         }
+
 
         stage("docker build") {
             steps {
