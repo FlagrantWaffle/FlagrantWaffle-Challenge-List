@@ -100,3 +100,28 @@ def test_username_collision_200(login_as, test_user, unregistered_user):
     existing_response = existing_client.get("/levels")
 
     assert existing_response.context["current_user"]["username"] == test_user_username
+
+
+def test_update_persistence(login_as, test_user):
+
+    original_username = test_user["username"]
+
+    test_username = "updated_username"
+    test_display_name = "updated_display_username" # global_name
+    test_avatar = "test_avatar"
+
+    test_user["username"] = test_username
+    test_user["global_name"] = test_display_name
+    test_user["avatar"] = test_avatar
+
+    updated_client = login_as(test_user)
+    client_response = updated_client.get("/levels")
+
+    updated_user = client_response.context["current_user"]
+
+    assert client_response.status_code == 200
+    assert updated_user["discord_id"] == test_user["id"]
+    assert updated_user["discord_username"] == test_username
+    assert updated_user["discord_display_name"] == test_display_name
+    assert updated_user["discord_avatar_hash"] == test_avatar
+    assert updated_user["username"] == original_username

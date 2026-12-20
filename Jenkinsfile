@@ -125,6 +125,7 @@ with socket.create_connection((host, port), timeout=5):
             steps {
                 sh '.venv/bin/python -m pytest -v tests/test_health.py'
                 sh '.venv/bin/python -m pytest -v tests/test_admin.py'
+                sh '.venv/bin/python -m pytest -v tests/test_auth.py'
             }
         }
 
