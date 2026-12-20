@@ -149,3 +149,18 @@ def test_no_admin_escalation_403(login_as, test_user):
     assert updated_user["username"] == original_username
     assert updated_user["is_admin"] is False
     assert updated_client.get("/admin").status_code == 403
+
+
+def test_optional_field_handling(login_as, unregistered_user):
+    del unregistered_user["global_name"]
+    del unregistered_user["avatar"]
+
+    client = login_as(unregistered_user)
+    client_response = client.get("/levels")
+
+    user = client_response.context["current_user"]
+
+    assert user["discord_id"] == unregistered_user["id"]
+    assert client_response.status_code == 200
+    assert user["discord_display_name"] is None
+    assert user["discord_avatar_hash"] is None
