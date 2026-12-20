@@ -77,3 +77,26 @@ def test_user_addition_200(login_as, unregistered_user):
 
     assert response.status_code == 200
     assert response.context["current_user"]["id"] == new_user["id"]
+
+
+def test_username_collision_200(login_as, test_user, unregistered_user):
+    test_user_username = test_user["username"]
+
+    unregistered_user["username"] = test_user_username
+    unregistered_user_id = unregistered_user["id"]
+
+    client = login_as(unregistered_user)
+    client_response = client.get("/levels")
+
+    current_user = client_response.context["current_user"]
+
+    assert client_response.status_code == 200
+    assert current_user["id"] is not None
+    assert current_user["discord_id"] == unregistered_user_id
+    assert current_user["username"] == f"{test_user_username}_{unregistered_user_id}"
+    assert current_user["discord_username"] == test_user_username
+
+    existing_client = login_as(test_user)
+    existing_response = existing_client.get("/levels")
+
+    assert existing_response.context["current_user"]["username"] == test_user_username
