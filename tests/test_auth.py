@@ -227,3 +227,25 @@ def test_discord_api_failure_502(test_client, monkeypatch):
     response_mock.assert_awaited_once()
 
     assert test_client.get("/admin").status_code == 401
+
+
+def test_logout_303(login_as, test_user):
+    client = login_as(test_user)
+
+    levels_response = client.get("/levels")
+    assert levels_response.status_code == 200
+
+    csrf_token = levels_response.context["csrf_token"]
+
+    assert levels_response.context["current_user"]["discord_id"] == test_user["id"]
+
+    client_response = client.post(
+        "/logout",
+        data={"csrf_token": csrf_token},
+        follow_redirects=False
+        )
+    
+    assert client_response.status_code == 303
+    assert client_response.headers["location"] == "/login"
+    assert client.cookies.get("session") is None
+    assert client.get("/levels").context["current_user"] is None
