@@ -251,7 +251,7 @@ def test_logout_303(login_as, test_user):
     assert client.get("/levels").context["current_user"] is None
 
 
-def test_logout_invalid_csrf(login_as, test_user):
+def test_logout_invalid_csrf_403(login_as, test_user):
     client = login_as(test_user)
 
     levels_response = client.get("/levels")
@@ -268,5 +268,38 @@ def test_logout_invalid_csrf(login_as, test_user):
         )
 
     assert client_response.status_code == 403
+    assert client.cookies.get("session") is not None
+    assert client.get("/levels").context["current_user"]["discord_id"] == test_user["id"]
+
+
+def test_logout_missing_csrf_422(login_as, test_user):
+    client = login_as(test_user)
+
+    levels_response = client.get("/levels")
+    assert levels_response.status_code == 200
+
+    client_response = client.post(
+        "/logout",
+        follow_redirects=False
+        )
+
+    assert client_response.status_code == 422
+    assert client.cookies.get("session") is not None
+    assert client.get("/levels").context["current_user"]["discord_id"] == test_user["id"]
+
+
+def test_logout_empty_csrf_422(login_as, test_user):
+    client = login_as(test_user)
+
+    levels_response = client.get("/levels")
+    assert levels_response.status_code == 200
+
+    client_response = client.post(
+        "/logout",
+        data={"csrf_token": ""},
+        follow_redirects=False
+        )
+
+    assert client_response.status_code == 422
     assert client.cookies.get("session") is not None
     assert client.get("/levels").context["current_user"]["discord_id"] == test_user["id"]
