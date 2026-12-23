@@ -1,6 +1,5 @@
 from db import get_connection
 
-
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS users (
     id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,

@@ -1,7 +1,9 @@
 import os
+from unittest.mock import AsyncMock, Mock
+
 import pytest
 from fastapi.testclient import TestClient
-from unittest.mock import AsyncMock, Mock
+from psycopg.errors import OperationalError
 
 if os.environ.get("DB_NAME") != "fwcl_ci":
     raise RuntimeError("Tests must use the FWCL test database")
@@ -30,7 +32,7 @@ class BrokenConnection:
         pass
 
     def execute(self, query, params = None):
-        raise Exception("database unavailable")
+        raise OperationalError("database unavailable")
 
 
 @pytest.fixture

@@ -1,9 +1,10 @@
-from urllib.parse import urlparse, parse_qs
-from psycopg.rows import dict_row
 import os
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlparse
+
 from authlib.integrations.starlette_client import OAuthError
-from httpx import Response, Request
+from httpx import Request, Response
+from psycopg.rows import dict_row
 
 if os.environ.get("DB_NAME") != "fwcl_ci":
     raise RuntimeError("Tests must use the FWCL test database")

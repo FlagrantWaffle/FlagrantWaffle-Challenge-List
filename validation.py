@@ -1,5 +1,6 @@
-from fastapi import HTTPException
 from urllib.parse import urlparse
+
+from fastapi import HTTPException
 
 
 def validate_proof_url(proof_url: str):
