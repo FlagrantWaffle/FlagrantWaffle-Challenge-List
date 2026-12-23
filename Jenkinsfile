@@ -42,6 +42,12 @@ pipeline {
             }
         }
 
+        stage("Linting") {
+            steps {
+                sh '.venv/bin/ruff check .'
+            }
+        }
+
         stage("unit tests") {
             steps {
                 sh '.venv/bin/python -m pytest -v tests/test_validation.py'
@@ -125,7 +131,7 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("endpoint tests") {
             steps {
-                sh '.venv/bin/python -m pytest -v -s tests/'
+                sh '.venv/bin/python -m pytest -v tests/'
             }
         }
 
@@ -135,7 +141,9 @@ with socket.create_connection((host, port), timeout=5):
                 sh 'docker build -t fwcl-ci:$BUILD_NUMBER .'
             }
         }
+
     }
+    
 
     post {
         always {
