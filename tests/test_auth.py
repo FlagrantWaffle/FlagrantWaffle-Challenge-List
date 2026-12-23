@@ -3,6 +3,7 @@ from psycopg.rows import dict_row
 import os
 from unittest.mock import AsyncMock, Mock
 from authlib.integrations.starlette_client import OAuthError
+from httpx import Response, Request
 
 if os.environ.get("DB_NAME") != "fwcl_ci":
     raise RuntimeError("Tests must use the FWCL test database")
@@ -195,4 +196,34 @@ def test_token_exchange_failure_400(test_client, monkeypatch):
     assert test_client.get("/admin").status_code == 401
 
 
+def test_discord_api_failure_502(test_client, monkeypatch):
 
+    discord_response = Response(
+        status_code=503,
+        request=Request("GET", "https://discord.com/api/users/@me")
+    )
+
+    token_mock = AsyncMock(return_value={"access_token": "test_token"})
+
+    response_mock = AsyncMock(return_value=discord_response)
+
+    monkeypatch.setattr(
+        main.oauth.discord,
+        "authorize_access_token",
+        token_mock
+    )
+
+    monkeypatch.setattr(
+        main.oauth.discord,
+        "get",
+        response_mock
+    )
+
+    response = test_client.get("/auth/discord/callback", follow_redirects=False)
+
+    assert response.status_code == 502
+
+    token_mock.assert_awaited_once()
+    response_mock.assert_awaited_once()
+
+    assert test_client.get("/admin").status_code == 401

@@ -29,6 +29,7 @@ import secrets
 import hmac
 from pydantic import BaseModel
 from authlib.integrations.starlette_client import OAuthError
+from httpx import HTTPStatusError, RequestError
 
 load_dotenv()
 
@@ -1668,12 +1669,19 @@ async def discord_callback(request: Request):
             detail="Discord authentication failed"
         )
 
-    response = await oauth.discord.get(
-        "users/@me",
-        token=token
-    )
+    try:
+        response = await oauth.discord.get(
+            "users/@me",
+            token=token
+        )
 
-    response.raise_for_status()
+        response.raise_for_status()
+
+    except (HTTPStatusError, RequestError):
+        raise HTTPException(
+            status_code=502,
+            detail="Discord API request failed"
+        )
 
     discord_user = response.json()
 
