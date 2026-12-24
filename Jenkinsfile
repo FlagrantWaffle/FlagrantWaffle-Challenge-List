@@ -131,7 +131,13 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("endpoint tests") {
             steps {
-                sh '.venv/bin/python -m pytest -v --cov=. --cov-report=term-missing tests/'
+                sh '.venv/bin/python -m pytest -v --cov=. --cov-report=term-missing --junitxml=reports/pytest.xml tests/'
+            }
+
+            post {
+                always {
+                    junit 'reports/pytest.xml'
+                }
             }
         }
 
