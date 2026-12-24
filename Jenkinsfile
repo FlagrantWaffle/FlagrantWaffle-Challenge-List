@@ -131,7 +131,7 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("endpoint tests") {
             steps {
-                sh '.venv/bin/python -m pytest -v tests/'
+                sh '.venv/bin/python -m pytest -v --cov=. --cov-report=term-missing tests/'
             }
         }
 
