@@ -16,6 +16,13 @@ pipeline {
         DB_PORT = "${CI_DB_PORT}"
 
         DISCORD_REDIRECT_URI = 'https://localhost/auth/discord/callback'
+
+        CI_APP_CONTAINER = "fwcl-ci-app-${BUILD_NUMBER}"
+        SESSION_SECRET = 'fwcl-ci-session-secret'
+        SESSION_HTTPS_ONLY = 'false'
+
+        DISCORD_CLIENT_ID = '123456789012345678'
+        DISCORD_CLIENT_SECRET = 'fwcl-ci-discord-secret'
     }
 
 
@@ -75,6 +82,13 @@ pipeline {
             steps {
                 sh '''
                     for i in $(seq 1 40); do
+
+                        if [ "$(docker inspect -f '{{.State.Running}}' "$CI_APP_CONTAINER")" != "true" ]; then
+                            echo "App container stopped unexpectedly"
+                            docker logs "$CI_APP_CONTAINER"
+                            exit 1
+                        fi
+
                         health=$(docker inspect \
                             -f '{{.State.Health.Status}}' \
                             "$CI_DB_CONTAINER")
@@ -148,13 +162,83 @@ with socket.create_connection((host, port), timeout=5):
             }
         }
 
+        stage("start app container") {
+            steps {
+                sh '''
+                    docker run -d \
+                        --network fwcl-ci \
+                        --name "$CI_APP_CONTAINER" \
+                        -e DB_NAME \
+                        -e DB_USER \
+                        -e DB_PASSWORD \
+                        -e DB_HOST \
+                        -e DB_PORT \
+                        -e DISCORD_REDIRECT_URI \
+                        -e SESSION_SECRET \
+                        -e SESSION_HTTPS_ONLY \
+                        -e DISCORD_CLIENT_ID \
+                        -e DISCORD_CLIENT_SECRET \
+                        fwcl-ci:$BUILD_NUMBER
+                '''
+            }
+        }
+
+        stage("wait for app container") {
+            steps {
+                sh '''
+                    for i in $(seq 1 40); do
+                        health=$(docker inspect \
+                            -f '{{.State.Health.Status}}' \
+                            "$CI_APP_CONTAINER")
+
+                        if [ "$health" = "healthy" ]; then
+                            echo "App ready"
+                            exit 0
+                        fi
+
+                        if [ "$health" = "unhealthy" ]; then
+                            docker logs "$CI_APP_CONTAINER"
+                            exit 1
+                        fi
+
+                        sleep 2
+                    done
+
+                    echo "App readiness timeout"
+                    docker logs "$CI_APP_CONTAINER"
+                    exit 1
+                '''
+            }
+        }
+
+        stage("App container smoke test") {
+            steps {
+                sh '''
+.venv/bin/python -c '
+import os
+import httpx
+
+host = os.environ["CI_APP_CONTAINER"]
+
+response = httpx.get(f"http://{host}:8000/healthz", timeout=5)
+
+assert response.status_code == 200
+assert response.json() == {"status": "ok"}
+
+print("App container smoke test passed")
+'
+                '''
+            }
+        }
+
     }
     
-
+    
     post {
         always {
+            sh 'docker rm -f "$CI_APP_CONTAINER" || true'
+            sh 'docker rm -f "$CI_DB_CONTAINER" || true'
             sh 'docker image rm -f fwcl-ci:$BUILD_NUMBER || true'
-            sh 'docker rm -f $CI_DB_CONTAINER || true'
         }
     }
 }
