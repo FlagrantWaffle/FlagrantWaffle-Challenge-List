@@ -2,11 +2,14 @@ pipeline {
     agent any
 
     environment {
+        CI_BUILD_ID = "${env.BUILD_TAG.toLowerCase().replaceAll(/[^a-z0-9-]/, '-')}"
+        
+        CI_APP_IMAGE = "fwcl-ci:${CI_BUILD_ID}"
         CI_DB_NAME = 'fwcl_ci'
         CI_DB_USER = 'fwcl_ci'
         CI_DB_PASSWORD = 'fwcl_ci_password'
-        CI_DB_CONTAINER = "fwcl-ci-db-${BUILD_NUMBER}"
-        CI_DB_HOST = "fwcl-ci-db-${BUILD_NUMBER}"
+        CI_DB_CONTAINER = "fwcl-ci-db-${CI_BUILD_ID}"
+        CI_DB_HOST = "${CI_DB_CONTAINER}"
         CI_DB_PORT = '5432'
 
         DB_NAME = "${CI_DB_NAME}"
@@ -17,7 +20,7 @@ pipeline {
 
         DISCORD_REDIRECT_URI = 'https://localhost/auth/discord/callback'
 
-        CI_APP_CONTAINER = "fwcl-ci-app-${BUILD_NUMBER}"
+        CI_APP_CONTAINER = "fwcl-ci-app-${CI_BUILD_ID}"
         SESSION_SECRET = 'fwcl-ci-session-secret'
         SESSION_HTTPS_ONLY = 'false'
 
@@ -152,7 +155,7 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("docker build") {
             steps {
-                sh 'docker build -t fwcl-ci:$BUILD_NUMBER .'
+                sh 'docker build -t "$CI_APP_IMAGE" .'
             }
         }
 
@@ -172,7 +175,7 @@ with socket.create_connection((host, port), timeout=5):
                         -e SESSION_HTTPS_ONLY \
                         -e DISCORD_CLIENT_ID \
                         -e DISCORD_CLIENT_SECRET \
-                        fwcl-ci:$BUILD_NUMBER
+                        "$CI_APP_IMAGE"
                 '''
             }
         }
@@ -223,8 +226,6 @@ host = os.environ["CI_APP_CONTAINER"]
 
 response = httpx.get(f"http://{host}:8000/healthz", headers={"Host": "localhost"}, timeout=5)
 
-print(response.headers)
-
 assert response.status_code == 200, (
     f"Expected 200, received {response.status_code}: {response.text}"
 )
@@ -245,8 +246,8 @@ print("App container smoke test passed")
     post {
         always {
             sh 'docker rm -f "$CI_APP_CONTAINER" || true'
-            sh 'docker rm -f "$CI_DB_CONTAINER" || true'
-            sh 'docker image rm -f fwcl-ci:$BUILD_NUMBER || true'
+            sh 'docker rm -fv "$CI_DB_CONTAINER" || true'
+            sh 'docker image rm -f "$CI_APP_IMAGE" || true'
         }
     }
 }
