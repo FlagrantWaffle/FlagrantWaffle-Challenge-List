@@ -223,8 +223,15 @@ host = os.environ["CI_APP_CONTAINER"]
 
 response = httpx.get(f"http://{host}:8000/healthz", timeout=5)
 
-assert response.status_code == 200
-assert response.json() == {"status": "ok"}
+print(response.headers)
+
+assert response.status_code == 200, (
+    f"Expected 200, received {response.status_code}: {response.text}"
+)
+
+assert response.json() == {"status": "ok"}, (
+    f"Unexpected response body: {response.text}"
+)
 
 print("App container smoke test passed")
 '
