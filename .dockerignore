@@ -39,3 +39,9 @@ Thumbs.db
 # the "im lazy" files
 *.bat
 *.csv
+
+# Test reports and coverage
+reports/
+.coverage
+.coverage.*
+htmlcov/

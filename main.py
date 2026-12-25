@@ -1,33 +1,37 @@
-from fastapi import FastAPI, Request, Form, HTTPException, BackgroundTasks
-from fastapi.templating import Jinja2Templates
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import RedirectResponse
+import hashlib
+import hmac
+import os
+import secrets
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+from zoneinfo import ZoneInfo
 
+import markdown
+from authlib.integrations.starlette_client import OAuthError
+from dotenv import load_dotenv
+from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from httpx import HTTPStatusError, RequestError
+from psycopg.errors import Error, UniqueViolation
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from psycopg.rows import dict_row
-from psycopg.errors import UniqueViolation
-from psycopg.types.json import Jsonb
-
 from db import get_connection
-from ranking import recalculate_waffle_points
-from validation import validate_proof_url, validate_new_level
-
+from discord_bot import (
+    send_new_placement,
+    send_new_submission,
+    send_ranking_changelog,
+    send_review_verdict,
+)
 from discord_oauth import oauth
-from discord_bot import send_review_verdict, send_ranking_changelog, send_new_placement, send_new_submission
-
-from dotenv import load_dotenv
-from zoneinfo import ZoneInfo
-from datetime import datetime
-from urllib.parse import urlparse, parse_qs
-import os
-from pathlib import Path
-import markdown
-import hashlib
-import secrets
-import hmac
-from pydantic import BaseModel
+from ranking import recalculate_waffle_points
+from validation import validate_new_level, validate_proof_url
 
 load_dotenv()
 
@@ -160,7 +164,7 @@ def healthz():
         with get_connection() as conn:
             conn.execute("SELECT 1")
 
-    except Exception:
+    except Error:
         raise HTTPException(
             status_code=503,
             detail="Service unavailable"
@@ -182,7 +186,7 @@ def health(request: Request):
 
         db_status = "ok"
 
-    except Exception:
+    except Error:
         db_status = "error"
 
     return {
@@ -788,8 +792,6 @@ def level_page(request: Request, level_id: int):
     )
 
 
-
-
 @app.get("/admin")
 def admin_page(
     request: Request,
@@ -799,8 +801,7 @@ def admin_page(
 
     page_size = 20
 
-    if history_page < 1:
-        history_page = 1
+    history_page = max(history_page, 1)
 
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
@@ -838,9 +839,7 @@ def admin_page(
             total_reviews = cur.fetchone()["total_reviews"]
             total_pages = max(1, (total_reviews + page_size - 1) // page_size)
 
-            if history_page > total_pages:
-                history_page = total_pages
-
+            history_page = min(history_page, total_pages)
             offset = (history_page - 1) * page_size
 
             # pull review history
@@ -1660,14 +1659,28 @@ async def login_discord(request: Request):
 
 @app.get("/auth/discord/callback")
 async def discord_callback(request: Request):
-    token = await oauth.discord.authorize_access_token(request)
+    try:
+        token = await oauth.discord.authorize_access_token(request)
 
-    response = await oauth.discord.get(
-        "users/@me",
-        token=token
-    )
+    except OAuthError:
+        raise HTTPException(
+            status_code=400,
+            detail="Discord authentication failed"
+        )
 
-    response.raise_for_status()
+    try:
+        response = await oauth.discord.get(
+            "users/@me",
+            token=token
+        )
+
+        response.raise_for_status()
+
+    except (HTTPStatusError, RequestError):
+        raise HTTPException(
+            status_code=502,
+            detail="Discord API request failed"
+        )
 
     discord_user = response.json()
 
