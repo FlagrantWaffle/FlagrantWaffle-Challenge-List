@@ -221,7 +221,7 @@ import httpx
 
 host = os.environ["CI_APP_CONTAINER"]
 
-response = httpx.get(f"http://{host}:8000/healthz", timeout=5)
+response = httpx.get(f"http://{host}:8000/healthz", headers={"Host": "localhost"}, timeout=5)
 
 print(response.headers)
 
