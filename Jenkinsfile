@@ -83,12 +83,6 @@ pipeline {
                 sh '''
                     for i in $(seq 1 40); do
 
-                        if [ "$(docker inspect -f '{{.State.Running}}' "$CI_APP_CONTAINER")" != "true" ]; then
-                            echo "App container stopped unexpectedly"
-                            docker logs "$CI_APP_CONTAINER"
-                            exit 1
-                        fi
-
                         health=$(docker inspect \
                             -f '{{.State.Health.Status}}' \
                             "$CI_DB_CONTAINER")
@@ -187,6 +181,13 @@ with socket.create_connection((host, port), timeout=5):
             steps {
                 sh '''
                     for i in $(seq 1 40); do
+
+                        if [ "$(docker inspect -f '{{.State.Running}}' "$CI_APP_CONTAINER")" != "true" ]; then
+                            echo "App container stopped unexpectedly"
+                            docker logs "$CI_APP_CONTAINER"
+                            exit 1
+                        fi
+
                         health=$(docker inspect \
                             -f '{{.State.Health.Status}}' \
                             "$CI_APP_CONTAINER")
