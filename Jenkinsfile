@@ -28,6 +28,9 @@ pipeline {
         DISCORD_CLIENT_SECRET = 'fwcl-ci-discord-secret'
 
         GHCR_IMAGE = "ghcr.io/flagrantwaffle/fwcl:${CI_BUILD_ID}"
+
+        PI_HOST = '100.83.125.70'
+        PI_USER = 'flagrantwaffle'
     }
 
 
@@ -37,6 +40,41 @@ pipeline {
             steps {
                 sh 'echo "checked out successfully"'
                 sh 'ls -la'
+            }
+        }
+
+        stage("Test deployment connection") {
+            when {
+                branch 'feature/jenkins-cd'
+            }
+            steps {
+                sshagent(credentials: ['fwcl-pi-deploy']) {
+                    withCredentials([
+                        string(
+                            credentialsId: 'fwcl-pi-known-host',
+                            variable: 'PI_KNOWN_HOST'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+
+                            known_hosts=$(mktemp)
+                            trap 'rm -f "$known_hosts"' EXIT
+
+                            printf '%s\\n' "$PI_KNOWN_HOST" > "$known_hosts"
+
+                            response=$(ssh -T \
+                                -o BatchMode=yes \
+                                -o StrictHostKeyChecking=yes \
+                                -o UserKnownHostsFile="$known_hosts" \
+                                -o ConnectTimeout=10 \
+                                "$PI_USER@$PI_HOST" true)
+
+                            echo "$response"
+                            test "$response" = "FWCL_DEPLOY_SSH_OK"
+                        '''
+                    }
+                }
             }
         }
 
