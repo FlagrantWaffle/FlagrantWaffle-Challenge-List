@@ -26,6 +26,11 @@ pipeline {
 
         DISCORD_CLIENT_ID = '123456789012345678'
         DISCORD_CLIENT_SECRET = 'fwcl-ci-discord-secret'
+
+        GHCR_IMAGE = "ghcr.io/flagrantwaffle/fwcl:${CI_BUILD_ID}"
+
+        PI_HOST = '100.83.125.70'
+        PI_USER = 'flagrantwaffle'
     }
 
 
@@ -35,6 +40,41 @@ pipeline {
             steps {
                 sh 'echo "checked out successfully"'
                 sh 'ls -la'
+            }
+        }
+
+        stage("Test deployment connection") {
+            when {
+                branch 'feature/jenkins-cd'
+            }
+            steps {
+                sshagent(credentials: ['fwcl-pi-deploy']) {
+                    withCredentials([
+                        string(
+                            credentialsId: 'fwcl-pi-known-host',
+                            variable: 'PI_KNOWN_HOST'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+
+                            known_hosts=$(mktemp)
+                            trap 'rm -f "$known_hosts"' EXIT
+
+                            printf '%s\\n' "$PI_KNOWN_HOST" > "$known_hosts"
+
+                            response=$(ssh -T \
+                                -o BatchMode=yes \
+                                -o StrictHostKeyChecking=yes \
+                                -o UserKnownHostsFile="$known_hosts" \
+                                -o ConnectTimeout=10 \
+                                "$PI_USER@$PI_HOST" true)
+
+                            echo "$response"
+                            test "$response" = "FWCL_DEPLOY_SSH_OK"
+                        '''
+                    }
+                }
             }
         }
 
@@ -155,7 +195,7 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("docker build") {
             steps {
-                sh 'docker build -t "$CI_APP_IMAGE" .'
+                sh 'docker buildx build --platform linux/arm64 --load -t "$CI_APP_IMAGE" .'
             }
         }
 
@@ -165,6 +205,7 @@ with socket.create_connection((host, port), timeout=5):
                     docker run -d \
                         --network fwcl-ci \
                         --name "$CI_APP_CONTAINER" \
+                        --platform linux/arm64 \
                         -e DB_NAME \
                         -e DB_USER \
                         -e DB_PASSWORD \
@@ -240,6 +281,71 @@ print("App container smoke test passed")
             }
         }
 
+        stage("Publish image to GHCR") {
+            when {
+                branch 'feature/jenkins-cd'
+                branch 'main'
+            }
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'fwcl-ghcr-push',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+                            -u "$GHCR_USER" --password-stdin
+
+                        docker tag "$CI_APP_IMAGE" "$GHCR_IMAGE"
+                        docker push "$GHCR_IMAGE"
+                    '''
+                }
+            }
+        }
+
+        stage("Deploy to WaffleHub") {
+            when {
+                branch 'main'
+            }
+            steps {
+                input message: "Deploy ${env.GHCR_IMAGE} to production?",
+                    ok: 'Deploy'
+
+                sshagent(credentials: ['fwcl-pi-deploy']) {
+                    withCredentials([
+                        string(
+                            credentialsId: 'fwcl-pi-known-host',
+                            variable: 'PI_KNOWN_HOST'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+
+                            known_hosts=$(mktemp)
+                            trap 'rm -f "$known_hosts"' EXIT
+
+                            printf '%s\\n' "$PI_KNOWN_HOST" > "$known_hosts"
+
+                            ssh -T \
+                                -o BatchMode=yes \
+                                -o StrictHostKeyChecking=yes \
+                                -o UserKnownHostsFile="$known_hosts" \
+                                -o ConnectTimeout=10 \
+                                "$PI_USER@$PI_HOST" "deploy $GHCR_IMAGE"
+                        '''
+                    }
+                }
+            }
+        }
+
+
     }
     
     
@@ -248,6 +354,7 @@ print("App container smoke test passed")
             sh 'docker rm -f "$CI_APP_CONTAINER" || true'
             sh 'docker rm -fv "$CI_DB_CONTAINER" || true'
             sh 'docker image rm -f "$CI_APP_IMAGE" || true'
+            sh 'docker image rm -f "$GHCR_IMAGE" || true'
         }
     }
 }
