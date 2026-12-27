@@ -1,7 +1,7 @@
 services:
 
   app:
-    build: .
+    image: ${FWCL_IMAGE:-fwcl-local:dev}
     container_name: flagrantwaffle-app
 
     restart: unless-stopped
