@@ -283,8 +283,10 @@ print("App container smoke test passed")
 
         stage("Publish image to GHCR") {
             when {
-                branch 'feature/jenkins-cd'
-                branch 'main'
+                anyOf {
+                    branch 'feature/jenkins-cd'
+                    branch 'main'
+                }
             }
             steps {
                 withCredentials([
