@@ -26,6 +26,8 @@ pipeline {
 
         DISCORD_CLIENT_ID = '123456789012345678'
         DISCORD_CLIENT_SECRET = 'fwcl-ci-discord-secret'
+
+        GHCR_IMAGE = "ghcr.io/flagrantwaffle/fwcl:${CI_BUILD_ID}"
     }
 
 
@@ -241,6 +243,35 @@ print("App container smoke test passed")
             }
         }
 
+        stage("Publish image to GHCR") {
+            when {
+                branch 'feature/jenkins-cd'
+            }
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'fwcl-ghcr-push',
+                        usernameVariable: 'GHCR_USER',
+                        passwordVariable: 'GHCR_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        export DOCKER_CONFIG="$(mktemp -d)"
+                        trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+
+                        printf '%s' "$GHCR_TOKEN" | docker login ghcr.io \
+                            -u "$GHCR_USER" --password-stdin
+
+                        docker tag "$CI_APP_IMAGE" "$GHCR_IMAGE"
+                        docker push "$GHCR_IMAGE"
+                    '''
+                }
+            }
+        }
+
+
     }
     
     
@@ -249,6 +280,7 @@ print("App container smoke test passed")
             sh 'docker rm -f "$CI_APP_CONTAINER" || true'
             sh 'docker rm -fv "$CI_DB_CONTAINER" || true'
             sh 'docker image rm -f "$CI_APP_IMAGE" || true'
+            sh 'docker image rm -f "$GHCR_IMAGE" || true'
         }
     }
 }
