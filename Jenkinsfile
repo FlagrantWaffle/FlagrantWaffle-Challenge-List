@@ -284,6 +284,7 @@ print("App container smoke test passed")
         stage("Publish image to GHCR") {
             when {
                 branch 'feature/jenkins-cd'
+                branch 'main'
             }
             steps {
                 withCredentials([
@@ -305,6 +306,41 @@ print("App container smoke test passed")
                         docker tag "$CI_APP_IMAGE" "$GHCR_IMAGE"
                         docker push "$GHCR_IMAGE"
                     '''
+                }
+            }
+        }
+
+        stage("Deploy to WaffleHub") {
+            when {
+                branch 'main'
+            }
+            steps {
+                input message: "Deploy ${env.GHCR_IMAGE} to production?",
+                    ok: 'Deploy'
+
+                sshagent(credentials: ['fwcl-pi-deploy']) {
+                    withCredentials([
+                        string(
+                            credentialsId: 'fwcl-pi-known-host',
+                            variable: 'PI_KNOWN_HOST'
+                        )
+                    ]) {
+                        sh '''
+                            set +x
+
+                            known_hosts=$(mktemp)
+                            trap 'rm -f "$known_hosts"' EXIT
+
+                            printf '%s\\n' "$PI_KNOWN_HOST" > "$known_hosts"
+
+                            ssh -T \
+                                -o BatchMode=yes \
+                                -o StrictHostKeyChecking=yes \
+                                -o UserKnownHostsFile="$known_hosts" \
+                                -o ConnectTimeout=10 \
+                                "$PI_USER@$PI_HOST" "deploy $GHCR_IMAGE"
+                        '''
+                    }
                 }
             }
         }
