@@ -155,7 +155,7 @@ with socket.create_connection((host, port), timeout=5):
 
         stage("docker build") {
             steps {
-                sh 'docker build -t "$CI_APP_IMAGE" .'
+                sh 'docker buildx build --platform linux/arm64 --load -t "$CI_APP_IMAGE" .'
             }
         }
 
@@ -165,6 +165,7 @@ with socket.create_connection((host, port), timeout=5):
                     docker run -d \
                         --network fwcl-ci \
                         --name "$CI_APP_CONTAINER" \
+                        --platform linux/arm64 \
                         -e DB_NAME \
                         -e DB_USER \
                         -e DB_PASSWORD \
